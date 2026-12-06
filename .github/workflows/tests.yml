@@ -1,0 +1,48 @@
+name: tests
+
+on:
+  pull_request:
+    branches: [main]
+  # Small changes are pushed straight to main with no PR. Run for those too,
+  # unless the push only touches Markdown files.
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    # Pinned so a new runner image cannot change the result on its own. Bump by hand.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # ---- (Python): set up the language -------------------------------
+      # Use the same Python version as your local .venv.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      # ---- (Python): install ---------------------------------------------
+      # requirements.txt lists what the project needs. ruff is pinned to the version in
+      # your local .venv so a new ruff release cannot fail a PR on its own.
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pytest ruff==0.17.6
+
+      # ---- (Python): lint and test ---------------------------------------
+      # Keep these two the same as the commands in tools/checks.py.
+      - name: Lint (ruff)
+        run: python -m ruff check --output-format concise .
+
+      # GitHub has none of your secrets, databases or local data files. A test that
+      # needs one must skip itself here. If the code lives in a subfolder, add
+      # "working-directory: <subfolder>" to this step.
+      - name: Tests (pytest)
+        run: python -m pytest -q -rs

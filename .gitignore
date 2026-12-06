@@ -1,0 +1,25 @@
+# Secrets
+.env
+.env.*
+!.env.example
+.aws/
+
+# Private working files: kept on the local machine only, never on GitHub
+.claude/
+CLAUDE.md
+progress.md
+SETUP.md
+tools/review_gate.py
+tools/progress_gate.py
+
+# Python
+.ruff_cache/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Project 4: Cognito tokens, the tool-result cache, and PDFs (datasheets and study notes)
+.tokens.json
+runs/cache.json
+*.pdf

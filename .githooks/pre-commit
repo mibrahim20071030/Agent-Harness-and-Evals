@@ -1,0 +1,18 @@
+#!/bin/sh
+# Runs before every commit: secret scan, lint, tests. A failure stops the commit.
+# Turn on once per clone:  git config core.hooksPath .githooks
+# Skip once (not advised): git commit --no-verify
+
+root="$(git rev-parse --show-toplevel)"
+
+# (Python) where the project's Python lives. Windows venv first, then macOS/Linux.
+# If the venv is in a subfolder, change both paths, for example "$root/<subfolder>/.venv/...".
+python="$root/.venv/Scripts/python.exe"
+[ -x "$python" ] || python="$root/.venv/bin/python"
+
+if [ ! -x "$python" ]; then
+    echo "pre-commit: no virtual environment at .venv, so the checks cannot run."
+    exit 1
+fi
+
+exec "$python" "$root/tools/checks.py" --staged

@@ -1,0 +1,6 @@
+# (Python) linter settings. Run from the repo root: python -m ruff check
+line-length = 130
+
+# The folders that hold your own packages, so ruff can tell them from installed ones
+# when it sorts imports. Use ["."] when the code sits at the top of the repo.
+src = ["."]
