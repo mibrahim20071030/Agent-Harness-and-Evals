@@ -15,15 +15,13 @@ class ModelSpec:
     effort: str | None = None  # sent as Converse outputConfig.effort; None means the model's default
 
 
-# Prices: Ergo from its Bedrock model card (global). Haiku and Luna from the Bedrock console
-# model catalog for us-east-1 ($0.11 / $0.55, marked illustrative); their global rate may be
-# slightly lower ($0.10 / $0.50 on the Luna card), so cost estimates err high. Checked 2026-12-06.
+# Prices: Ergo from its Bedrock model card (global), checked 2026-12-06. Mistral from
+# aws.amazon.com/bedrock/pricing (us-east-1, standard tier) and the judge, Kimi K3.1 Pro, from
+# its Bedrock model card (global), both checked 2026-12-12.
 MODELS = {
     "ergo": ModelSpec("ergo", "global.amazon.ergo-1.0", 1.00, 3.00),
-    "haiku": ModelSpec("haiku", "global.anthropic.claude-haiku-5-5", 0.11, 0.55),
-    "judge": ModelSpec(
-        "judge", "global.openai.gpt-6-luna", 0.11, 0.55, extra={"text": {"format": {"strict": True}}}
-    ),
+    "mistral": ModelSpec("mistral", "mistral.mistral-large-3-675b-instruct", 0.50, 1.50),
+    "judge": ModelSpec("judge", "global.moonshotai.kimi-k3.1", 4.00, 20.00),
 }
 
 DEFAULT_MODEL = "ergo"

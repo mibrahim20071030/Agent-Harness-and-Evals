@@ -18,12 +18,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def test_argument_chooses_the_model(monkeypatch):
     monkeypatch.setenv("AGENT_MODEL", "ergo")
-    assert load_model("haiku").name == "haiku"
+    assert load_model("mistral").name == "mistral"
 
 
 def test_environment_chooses_the_model_when_no_argument(monkeypatch):
-    monkeypatch.setenv("AGENT_MODEL", "haiku")
-    assert load_model().name == "haiku"
+    monkeypatch.setenv("AGENT_MODEL", "mistral")
+    assert load_model().name == "mistral"
 
 
 def test_default_model_is_ergo(monkeypatch):
@@ -82,6 +82,8 @@ def test_no_tool_requests_in_a_text_reply():
 
 # The request is built correctly
 
+EXTRA = {"text": {"format": {"strict": True}}}  # an example of model-specific request fields
+
 
 def test_basic_request_leaves_out_optional_fields():
     messages = [{"role": "user", "content": [{"text": "hi"}]}]
@@ -96,13 +98,13 @@ def test_basic_request_leaves_out_optional_fields():
 
 
 def test_tools_extra_effort_and_schema_go_in_the_right_fields():
-    spec = replace(load_model("judge"), effort="low")
+    spec = replace(load_model("judge"), effort="low", extra=EXTRA)
     tool = {"toolSpec": {"name": "t", "inputSchema": {"json": {"type": "object"}}}}
     schema = {"type": "object", "properties": {"passed": {"type": "boolean"}}, "additionalProperties": False}
     request = build_request(spec, "s", [], [tool], {"name": "verdict", "schema": schema})
 
     assert request["toolConfig"] == {"tools": [tool]}
-    assert request["additionalModelRequestFields"] == {"text": {"format": {"strict": True}}}
+    assert request["additionalModelRequestFields"] == EXTRA
     assert request["outputConfig"]["effort"] == "low"
     text_format = request["outputConfig"]["textFormat"]
     assert text_format["type"] == "json_schema"
@@ -126,13 +128,14 @@ def test_tool_history_without_tool_list_is_refused():
 
 
 def test_request_does_not_share_the_model_setting():
-    request = build_request(load_model("judge"), "s", [], [])
+    spec = replace(load_model("judge"), extra={"text": {"format": {"strict": True}}})
+    request = build_request(spec, "s", [], [])
     request["additionalModelRequestFields"]["text"]["format"]["strict"] = False
-    assert MODELS["judge"].extra == {"text": {"format": {"strict": True}}}
+    assert spec.extra == {"text": {"format": {"strict": True}}}
 
 
 def test_call_model_sends_the_built_request():
     fake = FakeBedrock(converse_response([{"text": "ok"}]))
-    spec = load_model("haiku")
+    spec = load_model("mistral")
     call_model(fake, spec, "s", [], [])
     assert fake.requests == [build_request(spec, "s", [], [])]
