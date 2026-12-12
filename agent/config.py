@@ -1,7 +1,27 @@
-"""Model settings. This is the only file that names a model ID (project rule 6)."""
+"""Settings: the models, and reading .env. This is the only file that names a model ID (project rule 6)."""
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_env(path: Path = ROOT / ".env") -> None:
+    """Put the KEY=value lines of .env into the environment. A variable that is already set is kept.
+
+    Scripts call this at the start. It never runs on import, so tests do not read the real .env.
+    """
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        name, equals, value = line.strip().partition("=")
+        name, value = name.strip(), value.strip()
+        if not name or not equals or name.startswith("#"):
+            continue
+        if value[:1] not in ("'", '"'):
+            value = value.partition(" #")[0].rstrip()  # a comment after the value
+        os.environ.setdefault(name, value.strip("\"'"))
 
 
 @dataclass(frozen=True)
