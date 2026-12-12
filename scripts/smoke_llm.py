@@ -35,8 +35,8 @@ CALLS = [
     ("ergo, default effort", ergo, PROMPT, None),
     ("ergo, effort low", replace(ergo, effort="low"), PROMPT, None),
     ("ergo, effort max", replace(ergo, effort="max"), PROMPT, None),
-    ("haiku", load_model("haiku"), PROMPT, None),
-    ("judge, strict JSON output", load_model("judge"), JUDGE_PROMPT, JUDGE_SCHEMA),
+    ("mistral", load_model("mistral"), PROMPT, None),
+    ("judge, JSON output", load_model("judge"), JUDGE_PROMPT, JUDGE_SCHEMA),
 ]
 
 
