@@ -34,15 +34,24 @@ def make_client():
 
 
 def build_request(
-    spec: ModelSpec, system: str, messages: list, tools: list, output_schema: dict | None = None
+    spec: ModelSpec,
+    system: str,
+    messages: list,
+    tools: list,
+    output_schema: dict | None = None,
+    force_tool: bool = False,
 ) -> dict:
     """The keyword arguments for client.converse.
 
     output_schema, if given, is {"name": ..., "schema": <JSON schema as a dict>}.
+    force_tool makes the model request at least one tool and write no text. The ToolChoice API page does not say
+    which models support it; tried with Ergo and Mistral Large 3 on 2026-12-12, 10 of 10 replies were tool calls.
     Once the messages hold toolUse or toolResult blocks, Converse needs the tool list too.
     """
     if not tools and _has_tool_blocks(messages):
         raise ValueError("messages hold toolUse/toolResult blocks, so the tool list must be passed")
+    if force_tool and not tools:
+        raise ValueError("force_tool needs at least one tool")
     request = {
         "modelId": spec.model_id,
         "system": [{"text": system}],
@@ -53,6 +62,8 @@ def build_request(
         request["inferenceConfig"]["temperature"] = spec.temperature
     if tools:  # Converse refuses an empty tool list
         request["toolConfig"] = {"tools": tools}
+    if force_tool:
+        request["toolConfig"]["toolChoice"] = {"any": {}}
     if spec.extra:
         request["additionalModelRequestFields"] = copy.deepcopy(spec.extra)  # never share the setting
     output_config = {}
@@ -71,10 +82,16 @@ def build_request(
 
 
 def call_model(
-    client, spec: ModelSpec, system: str, messages: list, tools: list, output_schema: dict | None = None
+    client,
+    spec: ModelSpec,
+    system: str,
+    messages: list,
+    tools: list,
+    output_schema: dict | None = None,
+    force_tool: bool = False,
 ) -> ModelReply:
     """Send one Converse request and read the reply. Bedrock errors are not caught here."""
-    response = client.converse(**build_request(spec, system, messages, tools, output_schema))
+    response = client.converse(**build_request(spec, system, messages, tools, output_schema, force_tool))
     return ModelReply(
         message=response["output"]["message"],
         stop_reason=response["stopReason"],

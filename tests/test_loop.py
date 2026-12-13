@@ -73,6 +73,12 @@ def test_the_model_gets_the_servers_tools_and_submit_answer():
     assert model.requests[0]["system"] == [{"text": loop.SYSTEM}]
 
 
+def test_every_model_call_must_use_a_tool():
+    """So the model cannot write its answer as text."""
+    _, model, _ = run_task(asks(use(SEARCH, {"query": "q"})), asks(use("submit_answer", CITED, "a1")))
+    assert [request["toolConfig"]["toolChoice"] for request in model.requests] == [{"any": {}}, {"any": {}}]
+
+
 def test_submit_without_searching():
     state, _, searches = run_task(asks(use("submit_answer", GENERAL)))
     assert (state.stop, state.steps, state.searches, state.problems) == ("submitted", 1, 0, [])

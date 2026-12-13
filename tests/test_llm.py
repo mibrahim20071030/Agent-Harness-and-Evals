@@ -146,3 +146,11 @@ def test_call_model_sends_the_built_request():
     spec = load_model("mistral")
     call_model(fake, spec, "s", [], [])
     assert fake.requests == [build_request(spec, "s", [], [])]
+
+
+def test_a_tool_call_can_be_forced():
+    spec, tools = load_model("ergo"), [{"toolSpec": {"name": "t", "inputSchema": {"json": {"type": "object"}}}}]
+    assert build_request(spec, "s", [], tools, force_tool=True)["toolConfig"] == {"tools": tools, "toolChoice": {"any": {}}}
+    assert build_request(spec, "s", [], tools)["toolConfig"] == {"tools": tools}
+    with pytest.raises(ValueError, match="force_tool"):
+        build_request(spec, "s", [], [], force_tool=True)
