@@ -34,16 +34,20 @@ class ModelSpec:
     extra: dict = field(default_factory=dict)  # sent as Converse additionalModelRequestFields
     effort: str | None = None  # sent as Converse outputConfig.effort; None means the model's default
     temperature: float | None = None  # how randomly the next word is picked; None means the model's default
+    usd_cache_read: float | None = None  # per million tokens; None means the full input price
+    usd_cache_write: float | None = None
 
 
 # Prices: Ergo from its Bedrock model card (global), checked 2026-12-06. Mistral from
 # aws.amazon.com/bedrock/pricing (us-east-1, standard tier) and the judge, Kimi K3.1 Pro, from
 # its Bedrock model card (global), both checked 2026-12-12.
 # Mistral's temperature: its model card says below 0.1 for production (huggingface.co, checked 2026-12-12).
+# Cache prices: the model cards of Ergo and Kimi K3.1 Pro (global), checked 2026-12-13. Mistral has none here:
+# none of its 30 saved runs had a cached token.
 MODELS = {
-    "ergo": ModelSpec("ergo", "global.amazon.ergo-1.0", 1.00, 3.00),
+    "ergo": ModelSpec("ergo", "global.amazon.ergo-1.0", 1.00, 3.00, usd_cache_read=0.03, usd_cache_write=1.25),
     "mistral": ModelSpec("mistral", "mistral.mistral-large-3-675b-instruct", 0.50, 1.50, temperature=0.05),
-    "judge": ModelSpec("judge", "global.moonshotai.kimi-k3.1", 4.00, 20.00),
+    "judge": ModelSpec("judge", "global.moonshotai.kimi-k3.1", 4.00, 20.00, usd_cache_read=0.20, usd_cache_write=5.00),
 }
 
 DEFAULT_MODEL = "ergo"

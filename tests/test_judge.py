@@ -108,8 +108,9 @@ def test_an_answer_without_citations_can_be_judged():
     ids=["cut off", "invalid JSON", "no text", "no verdicts", "one missing", "repeated", "extra repeat", "unknown"],
 )
 def test_an_unusable_reply_is_an_error_and_not_a_verdict(response):
-    with pytest.raises(JudgeError):
+    with pytest.raises(JudgeError) as caught:
         ask(response)
+    assert caught.value.reply.output_tokens == response["usage"]["outputTokens"]  # it is paid for all the same
 
 
 def test_a_task_without_a_rubric_is_refused():

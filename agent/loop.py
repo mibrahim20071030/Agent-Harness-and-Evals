@@ -222,14 +222,23 @@ async def _run_search(
     state.tool_s += outcome.tool_s
     state.waited_s += outcome.waited_s
     if outcome.is_error:
-        return _result(state, request, error=outcome.text)
+        return _result(state, request, error=outcome.text, tool_s=outcome.tool_s)
     record_passages(outcome.data, state.passages)
-    return _result(state, request, text=outcome.text, cached=outcome.cached)
+    return _result(state, request, text=outcome.text, cached=outcome.cached, tool_s=outcome.tool_s)
 
 
-def _result(state: RunState, request: dict, text: str = "", error: str | None = None, cached: bool = False) -> dict:
+def _result(
+    state: RunState,
+    request: dict,
+    text: str = "",
+    error: str | None = None,
+    cached: bool = False,
+    tool_s: float = 0.0,
+) -> dict:
     """Record one handled request and build the toolResult that answers it."""
-    state.calls.append({"tool": request["name"], "arguments": request["input"], "error": error, "cached": cached})
+    state.calls.append(
+        {"tool": request["name"], "arguments": request["input"], "error": error, "cached": cached, "tool_s": tool_s}
+    )
     if error is not None:
         state.tool_errors += 1
         text = f"Error: {error}"
