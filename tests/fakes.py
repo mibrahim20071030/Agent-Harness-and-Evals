@@ -1,6 +1,7 @@
 """Fakes shared by the tests. None of them make a network call."""
 
 import asyncio
+import copy
 import io
 import itertools
 import json
@@ -16,15 +17,22 @@ from pydantic import BaseModel, Field
 
 
 class FakeBedrock:
-    """Stands in for the boto3 bedrock-runtime client: records each request, returns stored replies in order."""
+    """Stands in for the boto3 bedrock-runtime client: records each request, returns stored replies in order.
+
+    Requests are copied, because the agent loop keeps adding to the same message list. A reply that is
+    an exception is raised.
+    """
 
     def __init__(self, *responses):
         self.responses = list(responses)
         self.requests = []
 
     def converse(self, **request):
-        self.requests.append(request)
-        return self.responses.pop(0)
+        self.requests.append(copy.deepcopy(request))
+        response = self.responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
 
 
 def converse_response(content, stop_reason="end_turn", input_tokens=10, output_tokens=5, latency_ms=100):
