@@ -169,7 +169,12 @@ def confirmed() -> bool:
 def summary(records: list[dict]) -> str:
     counts = Counter(record["category"] for record in records)
     scored = len(records) - counts["infrastructure"] - counts["not_judged"]
-    lines = [f"Passed {counts['pass']} of {scored} scored runs. Infrastructure failures: {counts['infrastructure']}."]
+    if counts["not_judged"]:  # a rate would leave out these runs but count the failed runs of the same tasks
+        lines = [f"No success rate yet: {counts['not_judged']} runs passed the code checks and wait for the judge."]
+        lines.append(f"Passed: {counts['pass']}. Failed the code checks: {scored - counts['pass']}.")
+    else:
+        lines = [f"Passed {counts['pass']} of {scored} scored runs."]
+    lines.append(f"Infrastructure failures: {counts['infrastructure']}.")
     lines += [f"  {name}: {n}" for name, n in counts.most_common() if name not in ("pass", "infrastructure")]
     return "\n".join(lines)
 

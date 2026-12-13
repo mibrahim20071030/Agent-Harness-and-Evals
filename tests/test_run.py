@@ -110,7 +110,10 @@ def test_a_passing_run_with_a_rubric_is_not_counted_before_the_judge_exists(tmp_
     task = LOOKUP.model_copy(update={"expected_facts": [], "rubric": ["Gives the gain"]})
     (record,) = run_batch(tmp_path, [task], SEARCH, use("submit_answer", CITED))
     assert (record["passed"], record["category"]) == (None, "not_judged")
-    assert "Passed 0 of 0 scored runs" in runner.summary([record])
+    summary = runner.summary([record, {"category": "pass"}, {"category": "from_memory"}])
+    assert "No success rate yet: 1 runs" in summary
+    assert "Passed: 1. Failed the code checks: 1." in summary
+    assert "Passed 1 of 2 scored runs" in runner.summary([{"category": "pass"}, {"category": "from_memory"}])
 
     (_, record) = run_batch(tmp_path, [task], use("submit_answer", CITED))
     assert (record["passed"], record["category"]) == (False, "from_memory")  # the code checks already failed
