@@ -24,9 +24,10 @@ from langfuse import get_client
 
 from agent.config import load_env, load_model
 from agent.llm import make_client
-from agent.loop import MAX_STEPS, MAX_TOKENS_PER_TASK, run_agent
+from agent.loop import MAX_STEPS, run_agent
 from agent.tools import Limiter, connect_local
 from agent.tracing import Tracer, make_tracer
+from evals.run import cost, worst_cost
 
 PASSAGE = {
     "document": "lm35",
@@ -64,15 +65,6 @@ def fake_data_server():
     return build_server(
         Deps(connect=lambda: nullcontext(object()), retrieve=retrieve, documents=documents, limits=None, enabled=True)
     )
-
-
-def cost(spec, input_tokens, output_tokens):
-    return (input_tokens * spec.usd_in + output_tokens * spec.usd_out) / 1_000_000
-
-
-def worst_cost(spec):
-    """The token limit, plus one last call that starts just under it, with full output on every step."""
-    return cost(spec, 2 * MAX_TOKENS_PER_TASK, MAX_STEPS * spec.max_tokens)
 
 
 def show_trace(tracer, trace_id, expected):
