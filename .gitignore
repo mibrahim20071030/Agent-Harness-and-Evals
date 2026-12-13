@@ -19,7 +19,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Project 4: Cognito tokens, the tool-result cache, and PDFs (datasheets and study notes)
+# Project 4: Cognito tokens, PDFs (datasheets and study notes), and runs: the tool-result cache and the
+# results, which hold datasheet text and error messages
 .tokens.json
-runs/cache.json
+runs/
 *.pdf
