@@ -33,14 +33,16 @@ class ModelSpec:
     max_tokens: int = 8192
     extra: dict = field(default_factory=dict)  # sent as Converse additionalModelRequestFields
     effort: str | None = None  # sent as Converse outputConfig.effort; None means the model's default
+    temperature: float | None = None  # how randomly the next word is picked; None means the model's default
 
 
 # Prices: Ergo from its Bedrock model card (global), checked 2026-12-06. Mistral from
 # aws.amazon.com/bedrock/pricing (us-east-1, standard tier) and the judge, Kimi K3.1 Pro, from
 # its Bedrock model card (global), both checked 2026-12-12.
+# Mistral's temperature: its model card says below 0.1 for production (huggingface.co, checked 2026-12-12).
 MODELS = {
     "ergo": ModelSpec("ergo", "global.amazon.ergo-1.0", 1.00, 3.00),
-    "mistral": ModelSpec("mistral", "mistral.mistral-large-3-675b-instruct", 0.50, 1.50),
+    "mistral": ModelSpec("mistral", "mistral.mistral-large-3-675b-instruct", 0.50, 1.50, temperature=0.05),
     "judge": ModelSpec("judge", "global.moonshotai.kimi-k3.1", 4.00, 20.00),
 }
 

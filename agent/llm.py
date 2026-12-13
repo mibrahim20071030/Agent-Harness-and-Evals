@@ -49,6 +49,8 @@ def build_request(
         "messages": messages,
         "inferenceConfig": {"maxTokens": spec.max_tokens},
     }
+    if spec.temperature is not None:
+        request["inferenceConfig"]["temperature"] = spec.temperature
     if tools:  # Converse refuses an empty tool list
         request["toolConfig"] = {"tools": tools}
     if spec.extra:

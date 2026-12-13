@@ -114,6 +114,13 @@ def test_tools_extra_effort_and_schema_go_in_the_right_fields():
     assert json.loads(json_schema["schema"]) == schema
 
 
+def test_temperature_is_sent_only_when_set():
+    assert "temperature" not in build_request(load_model("ergo"), "s", [], [])["inferenceConfig"]
+    assert build_request(load_model("mistral"), "s", [], [])["inferenceConfig"]["temperature"] == 0.05
+    spec = replace(load_model("ergo"), temperature=0.0)  # zero is a real setting, not "unset"
+    assert build_request(spec, "s", [], [])["inferenceConfig"]["temperature"] == 0.0
+
+
 def test_cached_tokens_are_read():
     response = converse_response([{"text": "ok"}])
     response["usage"].update(cacheReadInputTokens=900, cacheWriteInputTokens=40)
