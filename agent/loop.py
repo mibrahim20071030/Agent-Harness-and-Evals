@@ -24,7 +24,11 @@ MAX_TOKENS_PER_TASK = 150_000  # see RunState.total_tokens
 
 SYSTEM = """\
 You answer tasks about electronic parts and AWS guides. You can search a fixed set of datasheets and AWS guides.
-- Search only when the answer depends on those documents. Do not answer a question about them from memory.
+- Search only when the answer depends on those documents.
+- For anything about these parts or guides, use only the passages your searches returned. Never use your memory, \
+even if you are sure.
+- Every value in your answer must appear in a passage you cite, or be worked out from values that do.
+- If you remember a value but no passage shows it, use status not_in_documents.
 - If the task is general knowledge, do not search. Use status general_knowledge with no citations.
 - If you searched and the documents do not contain the answer, use status not_in_documents with no citations.
 - Otherwise use status answered, and cite the datasheet and the PDF page (the `page` field, not `printed_page`) \
@@ -142,7 +146,7 @@ async def _call_model(state: RunState, spec: ModelSpec, bedrock, tools: list[dic
         input={"system": SYSTEM, "messages": state.messages},
     ) as observation:
         # The Bedrock call blocks, so it runs in a thread and other tasks can go on.
-        reply = await asyncio.to_thread(call_model, bedrock, spec, SYSTEM, state.messages, tools)
+        reply = await asyncio.to_thread(call_model, bedrock, spec, SYSTEM, state.messages, tools, force_tool=True)
         tracer.update(
             observation,
             output=reply.message,
