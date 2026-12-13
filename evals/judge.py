@@ -49,7 +49,9 @@ SCHEMA = {"name": "verdicts", "schema": Verdicts.model_json_schema()}
 
 
 class JudgeError(Exception):
-    """The judge gave no usable verdict. This says nothing about the agent."""
+    """The judge gave no usable verdict. This says nothing about the agent. The call is still paid for: see reply."""
+
+    reply: ModelReply | None = None
 
 
 @dataclass
@@ -69,7 +71,11 @@ def judge(bedrock, spec: ModelSpec, task: Task, answer: FinalAnswer, passages: d
         raise ValueError(f"{task.id} has no rubric, so there is nothing to judge")
     messages = [{"role": "user", "content": [{"text": _material(task, answer, passages)}]}]
     reply = call_model(bedrock, spec, SYSTEM, messages, [], SCHEMA)
-    verdicts = _read(reply, len(task.rubric))
+    try:
+        verdicts = _read(reply, len(task.rubric))
+    except JudgeError as error:
+        error.reply = reply
+        raise
     return Judgement(
         passed=all(verdict.passed for verdict in verdicts),
         verdicts=verdicts,

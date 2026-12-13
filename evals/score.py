@@ -1,5 +1,7 @@
 """The tasks, and the checks on a run that code can do. No model is called here."""
 
+import hashlib
+import json
 import re
 import unicodedata
 from pathlib import Path
@@ -62,6 +64,13 @@ class Task(BaseModel):
         if status != "answered" and self.expected_pages:
             raise ValueError(f"a {status} task cannot have expected_pages")
         return self
+
+
+def task_sha256(task: Task) -> str:
+    """Changes when anything in the task changes, so a run scored with an older version of it can be found."""
+    data = task.model_dump()
+    data["expected_pages"] = [sorted(map(list, group)) for group in task.expected_pages]  # a set has no fixed order
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
 def load_tasks(path: Path) -> list[Task]:

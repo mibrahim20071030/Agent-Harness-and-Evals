@@ -55,6 +55,7 @@ def test_search_then_submit():
     assert (state.input_tokens, state.output_tokens, state.model_ms) == (300, 50, 700)
     assert state.passages == {("LM35", 4): ["10 mV per degree"]}
     assert [call["tool"] for call in state.calls] == [SEARCH, "submit_answer"]
+    assert (state.calls[0]["tool_s"], state.calls[1]["tool_s"]) == (state.tool_s, 0.0)
     assert len(searches) == 1
 
     task, reply, _ = model.requests[1]["messages"]

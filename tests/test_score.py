@@ -7,7 +7,7 @@ import pytest
 
 from agent.answer import FinalAnswer
 from agent.loop import RunState
-from evals.score import Task, load_tasks, passed, score, suggest_category
+from evals.score import Task, load_tasks, passed, score, suggest_category, task_sha256
 
 REAL_TASKS = Path(__file__).resolve().parent.parent / "evals" / "tasks.jsonl"
 
@@ -231,3 +231,15 @@ def test_suggested_category(category, changes):
 def test_searching_for_a_general_question_is_over_search():
     run = good_run(answer=answer("Inter-Integrated Circuit", "general_knowledge", []), searches=1)
     assert suggest_category(task(NO_SEARCH), run) == "over_search"
+
+
+def test_the_task_hash_changes_with_the_task_and_not_with_the_order_of_pages():
+    pages = [("LM35", page) for page in range(1, 9)]
+    task = Task(
+        id="t", category="lookup", prompt="p", expected_status="answered", should_search=True, expected_pages=[pages],
+        expected_facts=[["1 V"]],
+    )  # fmt: skip
+    assert task_sha256(task) == task_sha256(Task.model_validate_json(task.model_dump_json()))
+    assert task_sha256(task) == task_sha256(task.model_copy(update={"expected_pages": [{("LM35", page) for page in range(8, 0, -1)}]}))
+    for change in ({"expected_facts": [["2 V"]]}, {"rubric": ["Gives the value"]}, {"prompt": "q"}):
+        assert task_sha256(task) != task_sha256(task.model_copy(update=change))
