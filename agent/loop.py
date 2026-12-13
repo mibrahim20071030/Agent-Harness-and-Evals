@@ -16,6 +16,7 @@ from agent.answer import SUBMIT_NAME, SUBMIT_TOOL, FinalAnswer, check_answer, re
 from agent.config import ModelSpec
 from agent.llm import ModelReply, call_model, tool_requests
 from agent.tools import Cache, InfraError, Limiter, discover_tools, run_tool
+from agent.tracing import Tracer
 
 MAX_STEPS = 8  # model calls
 MAX_SEARCHES = 6
@@ -54,6 +55,7 @@ class RunState:
     tool_s: float = 0.0
     waited_s: float = 0.0
     infra_error: str = ""  # the message, for infrastructure and request_refused
+    trace_id: str = ""  # the run's trace in Langfuse, if tracing is on
 
     @property
     def total_tokens(self) -> int:
@@ -62,7 +64,13 @@ class RunState:
 
 
 async def run_agent(
-    prompt: str, spec: ModelSpec, bedrock, mcp: Client, limiter: Limiter, cache: Cache | None = None
+    prompt: str,
+    spec: ModelSpec,
+    bedrock,
+    mcp: Client,
+    limiter: Limiter,
+    cache: Cache | None = None,
+    tracer: Tracer | None = None,
 ) -> RunState:
     """Run one task to its end. Failures outside the agent give stop "infrastructure"; a bug is raised.
 
@@ -70,26 +78,36 @@ async def run_agent(
     (a tool name Converse does not allow), so it is kept apart from infrastructure and needs a look.
     """
     state = RunState(messages=[{"role": "user", "content": [{"text": prompt}]}])
-    try:
-        state.stop = await _run_steps(state, spec, bedrock, mcp, limiter, cache)
-    except ParamValidationError:  # a BotoCoreError, but it means this code built a bad request
-        raise
-    except (InfraError, MCPError, BotoCoreError, ClientError) as error:
-        refused = isinstance(error, ClientError) and error.response["Error"]["Code"] == "ValidationException"
-        state.stop = "request_refused" if refused else "infrastructure"
-        state.infra_error = f"{type(error).__name__}: {error}"
+    tracer = tracer or Tracer(None)
+    with tracer.observe("task", "agent", input=prompt, metadata={"model": spec.name, "model_id": spec.model_id}) as task:
+        state.trace_id = tracer.trace_id(task)
+        try:
+            state.stop = await _run_steps(state, spec, bedrock, mcp, limiter, cache, tracer)
+        except ParamValidationError:  # a BotoCoreError, but it means this code built a bad request
+            raise
+        except (InfraError, MCPError, BotoCoreError, ClientError) as error:
+            refused = isinstance(error, ClientError) and error.response["Error"]["Code"] == "ValidationException"
+            state.stop = "request_refused" if refused else "infrastructure"
+            state.infra_error = f"{type(error).__name__}: {error}"
+            tracer.update(task, level="ERROR", status_message=state.infra_error)
+        tracer.update(
+            task,
+            output=state.answer.model_dump() if state.answer else None,
+            metadata={"stop": state.stop, "problems": state.problems, "steps": state.steps, "searches": state.searches},
+        )
     return state
 
 
-async def _run_steps(state: RunState, spec: ModelSpec, bedrock, mcp: Client, limiter: Limiter, cache: Cache | None) -> str:
+async def _run_steps(
+    state: RunState, spec: ModelSpec, bedrock, mcp: Client, limiter: Limiter, cache: Cache | None, tracer: Tracer
+) -> str:
     """Repeat model call and tool calls. Returns why the run stopped."""
     search_tools = await discover_tools(mcp)
     names = {tool["toolSpec"]["name"] for tool in search_tools}
     tools = [*search_tools, SUBMIT_TOOL]
 
     while True:
-        # The Bedrock call blocks, so it runs in a thread and other tasks can go on.
-        reply = await asyncio.to_thread(call_model, bedrock, spec, SYSTEM, state.messages, tools)
+        reply = await _call_model(state, spec, bedrock, tools, tracer)
         _record_reply(state, reply)
         if reply.stop_reason not in ("tool_use", "end_turn"):
             return reply.stop_reason  # for example max_tokens: a tool request may be cut off
@@ -98,7 +116,7 @@ async def _run_steps(state: RunState, spec: ModelSpec, bedrock, mcp: Client, lim
             return "format_error"
 
         # Submits first: an answer may only cite pages the model had seen when it wrote the answer.
-        results = [_submit(state, request) if request["name"] == SUBMIT_NAME else None for request in requests]
+        results = [_submit(state, request, tracer) if request["name"] == SUBMIT_NAME else None for request in requests]
         if state.answer:
             return "submitted"
         # The limits come before the searches: the model would never see those results.
@@ -109,8 +127,34 @@ async def _run_steps(state: RunState, spec: ModelSpec, bedrock, mcp: Client, lim
 
         for position, request in enumerate(requests):
             if results[position] is None:
-                results[position] = await _search(state, request, names, mcp, limiter, cache)
+                results[position] = await _search(state, request, names, mcp, limiter, cache, tracer)
         state.messages.append({"role": "user", "content": results})
+
+
+async def _call_model(state: RunState, spec: ModelSpec, bedrock, tools: list[dict], tracer: Tracer) -> ModelReply:
+    """Make one model call and trace it."""
+    settings = {"max_tokens": spec.max_tokens, "temperature": spec.temperature, "effort": spec.effort}
+    with tracer.observe(
+        "model call",
+        "generation",
+        model=spec.model_id,
+        model_parameters={name: value for name, value in settings.items() if value is not None},
+        input={"system": SYSTEM, "messages": state.messages},
+    ) as observation:
+        # The Bedrock call blocks, so it runs in a thread and other tasks can go on.
+        reply = await asyncio.to_thread(call_model, bedrock, spec, SYSTEM, state.messages, tools)
+        tracer.update(
+            observation,
+            output=reply.message,
+            metadata={"stop_reason": reply.stop_reason},
+            usage_details={  # the groups must not overlap, and Bedrock's do not
+                "input": reply.input_tokens,
+                "output": reply.output_tokens,
+                "cache_read_input_tokens": reply.cache_read_tokens,
+                "cache_creation_input_tokens": reply.cache_write_tokens,
+            },
+        )
+    return reply
 
 
 def _record_reply(state: RunState, reply: ModelReply) -> None:
@@ -123,10 +167,17 @@ def _record_reply(state: RunState, reply: ModelReply) -> None:
     state.messages.append(reply.message)
 
 
-def _submit(state: RunState, request: dict) -> dict | None:
+def _submit(state: RunState, request: dict, tracer: Tracer) -> dict | None:
     """Keep the first valid answer, which ends the run. A wrong shape becomes an error result the model can fix."""
     if state.answer:
         return None
+    with tracer.observe(SUBMIT_NAME, "tool", input=request["input"]) as observation:
+        result = _check_submit(state, request)
+        _trace_result(state, result, tracer, observation)
+    return result
+
+
+def _check_submit(state: RunState, request: dict) -> dict:
     try:
         state.answer, state.problems = check_answer(request["input"], state.passages)
     except ValidationError as error:
@@ -136,6 +187,24 @@ def _submit(state: RunState, request: dict) -> dict | None:
 
 
 async def _search(
+    state: RunState,
+    request: dict,
+    names: set[str],
+    mcp: Client,
+    limiter: Limiter,
+    cache: Cache | None,
+    tracer: Tracer,
+) -> dict:
+    """Handle one request for a tool other than submit_answer, and trace it."""
+    waited_before = state.waited_s
+    with tracer.observe(request["name"], "tool", input=request["input"]) as observation:
+        result = await _run_search(state, request, names, mcp, limiter, cache)
+        # The observation's duration includes this wait.
+        _trace_result(state, result, tracer, observation, waited_s=state.waited_s - waited_before)
+    return result
+
+
+async def _run_search(
     state: RunState, request: dict, names: set[str], mcp: Client, limiter: Limiter, cache: Cache | None
 ) -> dict:
     """Run one search, or refuse it with an error result the model can read."""
@@ -161,3 +230,13 @@ def _result(state: RunState, request: dict, text: str = "", error: str | None = 
         state.tool_errors += 1
         text = f"Error: {error}"
     return {"toolResult": {"toolUseId": request["toolUseId"], "content": [{"text": text}]}}
+
+
+def _trace_result(state: RunState, result: dict, tracer: Tracer, observation, **metadata) -> None:
+    """Add the outcome of the request that _result has just recorded."""
+    call = state.calls[-1]
+    tracer.update(
+        observation, output=result["toolResult"]["content"][0]["text"], metadata={"cached": call["cached"], **metadata}
+    )
+    if call["error"] is not None:
+        tracer.update(observation, level="ERROR", status_message=call["error"])

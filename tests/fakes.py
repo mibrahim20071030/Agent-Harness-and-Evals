@@ -212,3 +212,49 @@ class FakeCognito:
         response = io.BytesIO(_as_bytes(reply))
         response.status = 200
         return response
+
+
+class BrokenLangfuse:
+    """A Langfuse client that raises at the named places: start, enter, update, trace_id, exit, score, flush."""
+
+    def __init__(self, *places):
+        self.places = places
+        self.reached = []  # the places that raised
+
+    def _reach(self, place):
+        if place in self.places:
+            self.reached.append(place)
+            raise RuntimeError(f"tracing broke at {place}: SECRET-DETAIL")
+
+    def start_as_current_observation(self, **fields):
+        self._reach("start")
+        return _BrokenObservation(self)
+
+    def create_score(self, **fields):
+        self._reach("score")
+
+    def flush(self):
+        self._reach("flush")
+
+
+class _BrokenObservation:
+    """Both the with block and the observation it gives."""
+
+    def __init__(self, client):
+        self._client = client
+
+    def __enter__(self):
+        self._client._reach("enter")
+        return self
+
+    def __exit__(self, *error):
+        self._client._reach("exit")
+        return False
+
+    def update(self, **fields):
+        self._client._reach("update")
+
+    @property
+    def trace_id(self):
+        self._client._reach("trace_id")
+        return "t" * 32
