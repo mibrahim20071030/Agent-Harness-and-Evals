@@ -24,7 +24,7 @@ Evaluated on 30 tasks. One run is one attempt at one task. Each model attempted 
 
 ![System architecture: 30 tasks go through the agent loop, scoring, and results](docs/architecture.png)
 
-The agent discovers the search tool from the MCP server, so its definition is never copied into the agent. The same loop runs against a copy of the server inside the test process or the deployed server on AWS Lambda.
+The agent discovers the search tool from the MCP server, so its definition is never copied into the agent. During the local runs, the server's code ran on the same computer as the agent. During the deployed runs, the agent signed in and called the server on AWS Lambda over the internet. The agent's code remained the same.
 
 ## Tech Stack
 
