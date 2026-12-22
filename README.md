@@ -12,13 +12,13 @@ Built a tool-calling agent that answers multi-step questions by searching techni
 
 ## Results
 
-Evaluated on 30 tasks, with 3 local runs and 1 deployed run per task for each model.
+Evaluated on 30 tasks. One run is one attempt at one task. Each model attempted every task 3 times locally and once on the deployed server, which gives 90 local runs and 30 deployed runs per model.
 
 - Passed 90 of 90 local runs and 30 of 30 deployed runs with Amazon Ergo.
 - Passed 84 of 90 local runs and 28 of 30 deployed runs with Mistral Large 3, at less than half of Ergo's model cost per run.
 - Completed all 240 runs without an infrastructure failure.
 - Finished a typical run in 2 model calls with either model.
-- Measured a median search time of 0.84 seconds in Ergo's deployed runs and 0.70 seconds in Mistral's.
+- Completed a task on the deployed server in a median of 6.5 seconds with Ergo and 3.6 seconds with Mistral.
 
 ## Architecture
 
