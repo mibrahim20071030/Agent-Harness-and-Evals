@@ -59,10 +59,10 @@ Every failed run was reviewed and given one category: the first thing that went 
 
 ## Limitations
 
-- **Tasks used during development.** The system prompt was changed after seeing failures on these same 30 tasks, so the success rates do not measure performance on unseen questions.
+- **Not tested on new questions.** The same 30 tasks were used to improve the agent and to score it. After an early test run, the system prompt was changed to fix the failures it showed, and the final results come from those same tasks. Success rates on questions the agent was not tuned on could be lower.
 - **Small deployed sample.** Each model ran each task once on the deployed server, so a difference of one or two runs there is not conclusive.
-- **Confident wrong answers.** Mistral twice gave the LM35's minimum operating temperature as its minimum storage temperature. It also stated a vector size limit for Pinecone that the guide does not give.
-- **Stopping the search too early.** In two runs, Mistral requested only a few results, missed the page it needed, and did not search again.
+- **Missed values not searched for again.** In 4 of Mistral's 8 failed runs, the search results lacked a value the question needed, and Mistral did not search again for it. It gave a wrong answer in three of these runs, such as the LM35's minimum operating temperature as its minimum storage temperature. In the fourth, it reported two values as missing from the documents when they are there.
+- **Citation check covers the page, not the claim.** Code confirms that a cited page was retrieved, but not that the page supports the answer. Mistral once stated a vector size limit for Pinecone that the guide does not give, and its citation still passed this check. The run failed only because the task's expected outcome was known.
 
 ## Future Work
 
